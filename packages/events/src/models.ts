@@ -84,6 +84,9 @@ export function modelLabel(modelId: string): string {
 
 export function modelDisplayName(choice: Pick<ModelChoice, 'value' | 'resolvedModel' | 'displayName'>): string {
   const id = choice.resolvedModel ?? choice.value;
+  // Provider-qualified IDs (e.g. OpenCode's `anthropic/claude-opus-5-5-fast`) already carry
+  // a disambiguated provider + variant displayName; collapsing them via `modelLabel` drops both.
+  if (id.includes('/') && choice.displayName) return choice.displayName;
   const label = modelLabel(id);
   if (label === id) return choice.displayName || choice.value;
   return label;

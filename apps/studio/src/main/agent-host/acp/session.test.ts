@@ -227,4 +227,35 @@ describe('AcpSession permissions', () => {
     ]);
     expect(session.respond('17', 'allow-once')).toBe(true);
   });
+
+  it('auto-approves edit requests in acceptEdits mode while still asking for shell commands', () => {
+    const { session, events, answered } = makeSession();
+    (session as unknown as { mode: string }).mode = 'acceptEdits';
+
+    ask(session, 18, offered);
+    expect(answered).toEqual([{ id: 18, result: { outcome: { outcome: 'selected', optionId: 'allow-once' } } }]);
+    expect(events.some((event) => event.type === 'permission.requested')).toBe(false);
+    expect(session.needsAttention).toBe(false);
+
+    ask(session, 19, {
+      ...offered,
+      toolCall: { toolCallId: 'call-shell', title: 'Run shell', kind: 'execute' },
+    });
+    expect(answered).toHaveLength(1);
+    expect(events.some((event) => event.type === 'permission.requested')).toBe(true);
+    expect(session.needsAttention).toBe(true);
+  });
+
+  it('auto-approves all requests in auto mode', () => {
+    const { session, events, answered } = makeSession();
+    (session as unknown as { mode: string }).mode = 'auto';
+
+    ask(session, 20, {
+      ...offered,
+      toolCall: { toolCallId: 'call-shell-2', title: 'Run shell', kind: 'execute' },
+    });
+    expect(answered).toEqual([{ id: 20, result: { outcome: { outcome: 'selected', optionId: 'allow-once' } } }]);
+    expect(events.some((event) => event.type === 'permission.requested')).toBe(false);
+    expect(session.needsAttention).toBe(false);
+  });
 });

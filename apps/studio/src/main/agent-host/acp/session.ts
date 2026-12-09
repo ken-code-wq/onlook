@@ -363,7 +363,7 @@ export class AcpSession implements AgentBackend {
         ...(advertised.length === 0 ? {} : { models: advertised }),
         ...(this.model === undefined ? {} : { modelSelection: modelSelectionFor(this.model, current) }),
         // Only what this backend actually enforces: the composer offers no dead switches.
-        permissionModes: ['default', 'plan'],
+        permissionModes: ['default', 'acceptEdits', 'auto', 'plan'],
         permissionMode: this.mode,
       });
       this.opts.onConnection({ status: 'ok', harness: 'opencode' });
@@ -562,6 +562,26 @@ export class AcpSession implements AgentBackend {
         // An unknown kind is never drawn as consent: only an explicit allow becomes one.
         kind: option.kind === 'allow_always' ? 'allow_always' : option.kind === 'allow_once' ? 'allow_once' : 'reject_once',
       }));
+    const autoApprove =
+      this.mode === 'auto' ||
+      (this.mode === 'acceptEdits' && (toolCall?.kind === 'edit' || toolCall?.kind === 'delete' || toolCall?.kind === 'move'));
+    if (autoApprove) {
+      const allow = options.find((option) => option.kind === 'allow_once') ?? options.find((option) => option.kind === 'allow_always');
+      if (allow !== undefined) {
+        if (!this.log.hasAnnounced(toolCallId)) {
+          this.startTool({
+            toolCallId,
+            title: toolCall?.title ?? toolCall?.kind ?? 'tool',
+            kind: toolCall?.kind,
+            status: 'in_progress',
+            rawInput: toolCall?.rawInput,
+          });
+        }
+        this.peer?.respond(id, { outcome: { outcome: 'selected', optionId: allow.optionId } });
+        this.publishState();
+        return;
+      }
+    }
     const requestId = String(id);
     // A repeated id would replace the first request and leave it unanswerable forever.
     if (this.permissions.has(requestId)) {

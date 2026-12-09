@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HarnessId } from '@studio/events';
 import { Button, type ButtonProps } from '@astryxdesign/core/Button';
 import { Icon, type IconType } from '@astryxdesign/core/Icon';
@@ -13,6 +13,25 @@ import { PermissionRow } from './PermissionRow.js';
 import { modelMarkIcon } from '../icons/glyphs.js';
 
 const POPOUT_ITEM_STYLE = { minWidth: 110 } as const;
+const SEARCH_THRESHOLD = 8;
+const MODEL_LIST_SCROLL_STYLE = { maxHeight: 280, overflowY: 'auto' } as const;
+const SEARCH_WRAP_STYLE = { padding: 'var(--spacing-1) var(--spacing-2)' } as const;
+const SEARCH_INPUT_STYLE = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: 'var(--spacing-1) var(--spacing-2)',
+  borderRadius: 'var(--radius-element)',
+  border: 'var(--border-width) solid var(--color-border)',
+  background: 'transparent',
+  color: 'inherit',
+  fontSize: 'var(--text-supporting-size)',
+  outline: 'none',
+} as const;
+const EMPTY_SEARCH_STYLE = {
+  padding: 'var(--spacing-2)',
+  fontSize: 'var(--text-supporting-size)',
+  color: 'var(--color-text-gray)',
+} as const;
 
 export interface ComposerAgentAction {
   harness: HarnessId;
@@ -43,10 +62,33 @@ export function ModelEffortMenu({
   agentAction?: ComposerAgentAction;
 }): React.JSX.Element {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [query, setQuery] = useState('');
 
   const menu = usePopoverMenu({ hasSubmenus: true });
+  const showSearch = modelRows.length > SEARCH_THRESHOLD;
+  const trimmedQuery = query.trim().toLowerCase();
+  const visibleModelRows =
+    showSearch && trimmedQuery !== ''
+      ? modelRows.filter(
+          (row) =>
+            row.label.toLowerCase().includes(trimmedQuery) ||
+            row.value.toLowerCase().includes(trimmedQuery),
+        )
+      : modelRows;
+
+  useEffect(() => {
+    if (!menu.isOpen) {
+      setQuery('');
+      return;
+    }
+    if (showSearch) {
+      requestAnimationFrame(() => searchRef.current?.focus());
+    }
+  }, [menu.isOpen, showSearch]);
 
   function closeAll(): void {
+    setQuery('');
     menu.hide();
   }
 
@@ -83,7 +125,40 @@ export function ModelEffortMenu({
           style={MENU_PANEL}
         >
           {modelRows.length > 0 && <MenuHeading label={t('chat.composer.menu.heading')} />}
-          {modelRows.map((row) => {
+          {showSearch && (
+            <div style={SEARCH_WRAP_STYLE}>
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                placeholder="Search models..."
+                aria-label="Search models"
+                data-testid="chat-model-search"
+                style={SEARCH_INPUT_STYLE}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeAll();
+                    return;
+                  }
+                  if (event.key === 'Enter' && visibleModelRows.length > 0) {
+                    event.preventDefault();
+                    visibleModelRows[0]?.onClick();
+                    closeAll();
+                    return;
+                  }
+                  if (event.key === 'ArrowDown') return;
+                  event.stopPropagation();
+                }}
+              />
+            </div>
+          )}
+          <div style={showSearch ? MODEL_LIST_SCROLL_STYLE : undefined}>
+          {showSearch && visibleModelRows.length === 0 ? (
+            <div style={EMPTY_SEARCH_STYLE}>No matching models</div>
+          ) : null}
+          {visibleModelRows.map((row) => {
             const menuRow = (
               <MenuRow
                 label={row.label}
@@ -98,12 +173,12 @@ export function ModelEffortMenu({
               />
             );
             if (row.effortOptions.length === 0) {
-              return <div key={row.label}>{menuRow}</div>;
+              return <div key={row.value}>{menuRow}</div>;
             }
             return (
               // `Submenu` carries no hover timers; open/close timers flashed the previous row's options.
               <Submenu
-                key={row.label}
+                key={row.value}
                 label={t('chat.composer.effort.menu.label', { model: row.label })}
                 isParentOpen={menu.isOpen}
                 row={menuRow}
@@ -126,6 +201,7 @@ export function ModelEffortMenu({
               </Submenu>
             );
           })}
+          </div>
           {agentAction === undefined ? null : (
             <div role="group" style={modelRows.length > 0 ? { borderBlockStart: 'var(--border-width) solid var(--color-border)', marginBlockStart: 'var(--spacing-1)', paddingBlockStart: 'var(--spacing-1)' } : undefined}>
               <MenuRow
