@@ -3,6 +3,7 @@ import { lstatSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FIXTURE_USERS: Record<string, readonly string[]> = {
+  'apps/studio/src/main/agent-host/acp/permissions.test.ts': ['me'],
   'apps/studio/src/main/agent-host/appserver/translate.test.ts': ['wren'],
   'apps/studio/src/main/agent-host/appserver/transport.test.ts': ['x'],
   'apps/studio/src/main/agent-host/project-opened.test.ts': ['tester'],

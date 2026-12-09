@@ -57,6 +57,10 @@ const RULES: readonly Rule[] = [
             file: 'tests/e2e/launch.ts',
             because: 'the launch and attach library the floor and an agent both build a walk from',
           },
+          {
+            file: 'tests/e2e/fixtures/acp-agent.mjs',
+            because: 'the deterministic ACP agent fixture driven by the OpenCode e2e test',
+          },
         ],
       },
       {
