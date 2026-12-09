@@ -1,0 +1,75 @@
+name: Build Onlook macOS (arm64)
+
+on:
+  push:
+    branches: [opencode-acp]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mac-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac-build:
+    name: Verify & Package macOS arm64
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      STUDIO_CLOUD_BUILD: '0'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ONLOOK_NOTARIZE_APP: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify
+        run: bun run verify
+
+      - name: Prepare DMG background resource
+        working-directory: apps/studio
+        run: |
+          rm -f build/dmg-background.tiff
+          tiffutil -cathidpicheck \
+            resources/brand/dmg-background.jpg \
+            resources/brand/dmg-background@2x.jpg \
+            -out build/dmg-background.tiff
+
+      - name: Package unpacked macOS arm64 app
+        working-directory: apps/studio
+        run: |
+          bun run build
+          ./node_modules/.bin/electron-builder \
+            --mac --arm64 --dir \
+            --config electron-builder.yml \
+            -c.mac.identity=- \
+            --publish never
+
+      - name: Archive app bundle
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            "release/mac-arm64/Onlook Source.app" \
+            "release/Onlook-Source-arm64.zip"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: onlook-macos-arm64
+          path: release/Onlook-Source-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
