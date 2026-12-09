@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const appRequire = createRequire(join(import.meta.dirname, '../apps/studio/package.json'));
 const { load } = createRequire(appRequire.resolve('electron-builder'))('js-yaml') as { load(source: string): unknown };
 const allowedEvents = new Set(['pull_request', 'push', 'workflow_dispatch']);
-const hostedRunners = new Set(['ubuntu-24.04', 'windows-latest']);
+const hostedRunners = new Set(['ubuntu-24.04', 'windows-latest', 'macos-15']);
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
